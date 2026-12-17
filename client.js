@@ -618,9 +618,17 @@ html[data-platform='darwin'] .dsh-skills-page {
 }
 .dsh-skills-card-foot {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.dsh-skills-tags {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 4px 8px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .dsh-skills-more {
@@ -1494,13 +1502,7 @@ html[data-platform='darwin'] .dsh-skills-page {
             h('div', { className: 'dsh-skills-card-title' },
               h('span', { className: 'dsh-skills-glyph' }, h(SkillGlyph)),
               h('h2', { className: 'dsh-skills-name' }, skill.name),
-              h('span', { className: 'dsh-skills-badge dsh-skills-badge-' + skill.origin }, originLabel),
-              h('span', {
-                className: 'dsh-skills-global-badge dsh-skills-global-badge-' + globalBadgeState,
-              }, globalBadgeText),
-              h('span', { className: 'dsh-skills-source' }, originSource),
             ),
-            h('span', { className: 'dsh-skills-invocation', title: t(INVOCATION_LONG_KEY[invocation]) }, t(INVOCATION_SHORT_KEY[invocation])),
           ),
           primaryDescription !== '' ? h('p', {
             className: 'dsh-skills-desc' + (isExpanded ? ' dsh-skills-desc-expanded' : ''),
@@ -1554,6 +1556,14 @@ html[data-platform='darwin'] .dsh-skills-page {
           ) : null,
           manage ? renderManageSection(skill, index) : null,
           h('div', { className: 'dsh-skills-card-foot' },
+            h('div', { className: 'dsh-skills-tags' },
+              h('span', { className: 'dsh-skills-badge dsh-skills-badge-' + skill.origin }, originLabel),
+              h('span', {
+                className: 'dsh-skills-global-badge dsh-skills-global-badge-' + globalBadgeState,
+              }, globalBadgeText),
+              h('span', { className: 'dsh-skills-source' }, originSource),
+              h('span', { className: 'dsh-skills-invocation', title: t(INVOCATION_LONG_KEY[invocation]) }, t(INVOCATION_SHORT_KEY[invocation])),
+            ),
             h('button', {
               type: 'button',
               className: 'dsh-skills-more',
