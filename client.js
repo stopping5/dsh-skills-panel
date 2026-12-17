@@ -25,6 +25,8 @@ window.__ModuleLoader__.load({
     const CATALOG_ROUTE = 'skills-panel/catalog'
     /** Document-relative form of the Host POST route `/skills-panel/action`. */
     const ACTION_ROUTE = 'skills-panel/action'
+    /** Document-relative form of the Host POST route `/skills-panel/open`. */
+    const OPEN_ROUTE = 'skills-panel/open'
 
     const zh = {
       panel: '技能',
@@ -88,7 +90,6 @@ window.__ModuleLoader__.load({
       sourceOther: '外部来源',
       cardExpand: '展开详情',
       cardCollapse: '收起详情',
-      cardProvider: '提供方',
       whenToUse: '适用场景',
       originalDescription: '原文',
       detailOrigin: '来源分类',
@@ -96,6 +97,13 @@ window.__ModuleLoader__.load({
       detailSourceValue: '{provider}（{source}）',
       detailInvocation: '调用方式',
       detailPath: '文件位置',
+      openLocation: '在文件管理器中显示',
+      openLocationTitle: '在文件管理器中显示所在目录',
+      openingLocation: '正在打开…',
+      errOpenLocationUnavailable: '该技能没有可打开的文件位置。',
+      errOpenUnsupported: '当前环境不支持打开本地文件位置。',
+      errOpenFailed: '无法打开文件位置，请稍后重试。',
+      errOpenPermission: '当前连接无权打开本地文件位置，仅本地所有者可以操作。',
       invocationBothShort: '模型/用户',
       invocationModelShort: '仅模型',
       invocationUserShort: '仅用户',
@@ -175,7 +183,6 @@ window.__ModuleLoader__.load({
       sourceOther: 'External source',
       cardExpand: 'Show details',
       cardCollapse: 'Hide details',
-      cardProvider: 'Provider',
       whenToUse: 'When to use',
       originalDescription: 'Original',
       detailOrigin: 'Origin',
@@ -183,6 +190,13 @@ window.__ModuleLoader__.load({
       detailSourceValue: '{provider} ({source})',
       detailInvocation: 'Invocation',
       detailPath: 'Location',
+      openLocation: 'Show in file manager',
+      openLocationTitle: 'Show the containing folder in the file manager',
+      openingLocation: 'Opening…',
+      errOpenLocationUnavailable: 'This skill has no file location to open.',
+      errOpenUnsupported: 'This environment cannot open local file locations.',
+      errOpenFailed: 'Could not open the file location. Try again in a moment.',
+      errOpenPermission: 'This connection cannot open local file locations; only the local owner can.',
       invocationBothShort: 'Model + user',
       invocationModelShort: 'Model only',
       invocationUserShort: 'User only',
@@ -605,27 +619,18 @@ html[data-platform='darwin'] .dsh-skills-page {
 .dsh-skills-card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   min-width: 0;
 }
-.dsh-skills-path {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .dsh-skills-more {
   flex: none;
-  padding: 2px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 4px 7px;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -637,6 +642,8 @@ html[data-platform='darwin'] .dsh-skills-page {
   cursor: pointer;
 }
 .dsh-skills-more:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); }
+.dsh-skills-chevron { transition: transform 120ms ease; }
+.dsh-skills-chevron-open { transform: rotate(180deg); }
 .dsh-skills-details {
   display: flex;
   flex-direction: column;
@@ -790,6 +797,63 @@ html[data-platform='darwin'] .dsh-skills-page {
   line-height: 17px;
   word-break: break-all;
 }
+.dsh-skills-path-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+.dsh-skills-path-button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 9px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.dsh-skills-path-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l1));
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-skills-path-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-skills-path-button:disabled {
+  cursor: progress;
+  opacity: 0.72;
+}
+.dsh-skills-path-button .dsh-skills-meta-path {
+  display: block;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-skills-path-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-skills-path-error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+}
 .dsh-skills-skeletons { display: flex; flex-direction: column; gap: 10px; }
 .dsh-skills-skeleton {
   height: 94px;
@@ -835,7 +899,9 @@ html[data-platform='darwin'] .dsh-skills-page {
   .dsh-skills-input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dsh-skills-card { transition: none; }
+  .dsh-skills-card,
+  .dsh-skills-path-button,
+  .dsh-skills-chevron { transition: none; }
   .dsh-skills-switch,
   .dsh-skills-switch-thumb { transition: none; }
   .dsh-skills-skeleton { animation: none; opacity: 0.8; }
@@ -956,6 +1022,37 @@ html[data-platform='darwin'] .dsh-skills-page {
       )
     }
 
+    function FolderIcon() {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: 12, height: 12, fill: 'none', 'aria-hidden': true, focusable: 'false',
+      },
+        h('path', {
+          d: 'M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.5 1.6h5.7c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4Z',
+          stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round',
+        }),
+      )
+    }
+
+    function ChevronIcon({ expanded }) {
+      return h('svg', {
+        viewBox: '0 0 16 16',
+        width: 12,
+        height: 12,
+        fill: 'none',
+        'aria-hidden': true,
+        focusable: 'false',
+        className: 'dsh-skills-chevron' + (expanded ? ' dsh-skills-chevron-open' : ''),
+      },
+        h('path', {
+          d: 'M4 6l4 4 4-4',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      )
+    }
+
     function SkillGlyph() {
       return h('svg', {
         viewBox: '0 0 16 16', width: 14, height: 14, fill: 'currentColor', 'aria-hidden': true, focusable: 'false',
@@ -1039,6 +1136,20 @@ html[data-platform='darwin'] .dsh-skills-page {
       ].includes(failure.code)
     }
 
+    function openErrorText(t, failure) {
+      switch (failure.code) {
+        case 'skill-not-found': return t('errSkillMissing')
+        case 'location-unavailable': return t('errOpenLocationUnavailable')
+        case 'open-unavailable': return t('errOpenUnsupported')
+        case 'permission': return t('errOpenPermission')
+        default: return t('errOpenFailed')
+      }
+    }
+
+    function isKnownOpenError(failure) {
+      return ['permission', 'skill-not-found', 'location-unavailable', 'open-unavailable'].includes(failure.code)
+    }
+
     function SkillsPage(props) {
       const { t } = props
       const [data, setData] = useState(null)
@@ -1051,10 +1162,12 @@ html[data-platform='darwin'] .dsh-skills-page {
       const [manage, setManage] = useState(false)
       const [busy, setBusy] = useState(null)
       const [actionError, setActionError] = useState(null)
+      const [reveal, setReveal] = useState(null)
       const requestRef = useRef(0)
       const abortRef = useRef(null)
       const inputRef = useRef(null)
       const busyRef = useRef(null)
+      const revealPendingRef = useRef(false)
 
       const load = useCallback(async function (isRefresh) {
         if (busyRef.current !== null) return
@@ -1153,6 +1266,43 @@ html[data-platform='darwin'] .dsh-skills-page {
         } finally {
           busyRef.current = null
           setBusy(null)
+        }
+      }, [])
+
+      const revealLocation = useCallback(async function (skill) {
+        if (revealPendingRef.current) return
+        revealPendingRef.current = true
+        setReveal({ name: skill.name, pending: true, code: null, detail: null })
+        try {
+          const response = await fetch(OPEN_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ name: skill.name }),
+          })
+          let body = null
+          try { body = await response.json() } catch { body = null }
+          if (!response.ok || body === null || body.ok !== true) {
+            const code = response.status === 401 || response.status === 403
+              ? 'permission'
+              : (body !== null && typeof body.error === 'string' ? body.error : 'open-failed')
+            const detail = body !== null && typeof body.detail === 'string' && body.detail !== '' ? body.detail : null
+            const failure = new Error(detail !== null ? detail : 'HTTP ' + String(response.status))
+            failure.code = code
+            failure.detail = detail
+            throw failure
+          }
+          setReveal(null)
+        } catch (failure) {
+          const code = failure !== null && typeof failure === 'object' && typeof failure.code === 'string'
+            ? failure.code
+            : 'open-failed'
+          const detail = failure !== null && typeof failure === 'object' && typeof failure.detail === 'string'
+            ? failure.detail
+            : (failure instanceof Error ? failure.message : String(failure))
+          setReveal({ name: skill.name, pending: false, code, detail })
+        } finally {
+          revealPendingRef.current = false
         }
       }, [])
 
@@ -1336,9 +1486,9 @@ html[data-platform='darwin'] .dsh-skills-page {
           && skill.descriptionZh !== skill.description
         const secondaryDescriptionLabel = t('originalDescription')
         const secondaryDescription = skill.description
-        const footText = skill.path !== ''
-          ? skill.path
-          : t('cardProvider') + ': ' + (skill.provider !== '' ? skill.provider : '—')
+        const revealState = reveal !== null && reveal.name === skill.name ? reveal : null
+        const revealThisPending = revealState !== null && revealState.pending === true
+        const anyRevealPending = reveal !== null && reveal.pending === true
         return h('li', { key: skill.name, className: 'dsh-skills-card' },
           h('div', { className: 'dsh-skills-card-head' },
             h('div', { className: 'dsh-skills-card-title' },
@@ -1375,20 +1525,45 @@ html[data-platform='darwin'] .dsh-skills-page {
               ),
               skill.path !== ''
                 ? h(MetaItem, { key: 'path', label: t('detailPath') },
-                  h('code', { className: 'dsh-skills-meta-path' }, skill.path))
+                  h('div', { className: 'dsh-skills-path-block' },
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-skills-path-button',
+                      title: t('openLocationTitle'),
+                      'aria-busy': revealThisPending ? true : undefined,
+                      disabled: anyRevealPending,
+                      onClick: function () { void revealLocation(skill) },
+                    },
+                      h('code', { className: 'dsh-skills-meta-path' }, skill.path),
+                      h('span', { className: 'dsh-skills-path-action' },
+                        h(FolderIcon),
+                        revealThisPending ? t('openingLocation') : t('openLocation'),
+                      ),
+                    ),
+                    revealState !== null && !revealState.pending
+                      ? h('p', { className: 'dsh-skills-path-error', role: 'alert' },
+                        openErrorText(t, revealState),
+                        !isKnownOpenError(revealState) && revealState.detail !== null && revealState.detail !== ''
+                          ? ' ' + t('errActionDetail', { detail: revealState.detail })
+                          : null,
+                      )
+                      : null,
+                  ))
                 : null,
             ),
           ) : null,
           manage ? renderManageSection(skill, index) : null,
           h('div', { className: 'dsh-skills-card-foot' },
-            h('code', { className: 'dsh-skills-path', title: footText }, footText),
             h('button', {
               type: 'button',
               className: 'dsh-skills-more',
               'aria-expanded': isExpanded,
               'aria-controls': isExpanded ? detailsId : undefined,
               onClick: function () { toggleExpanded(skill.name) },
-            }, isExpanded ? t('cardCollapse') : t('cardExpand')),
+            },
+              h(ChevronIcon, { expanded: isExpanded }),
+              isExpanded ? t('cardCollapse') : t('cardExpand'),
+            ),
           ),
         )
       }

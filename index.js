@@ -8,6 +8,8 @@
  * - `POST /skills-panel/action` applies the panel's management switches:
  *   global sharing for local workspace/preset skills and invocation
  *   permissions for local filesystem skills.
+ * - `POST /skills-panel/open` reveals the skill's source file in the Host's
+ *   desktop file manager, resolving the path from the current catalog.
  * - A provider registered on the Host-wide skill registry exposes globally
  *   shared local skills in the global layer, so other sessions and workspaces
  *   can discover and load them without copying the skill.
@@ -32,6 +34,9 @@ export const CATALOG_PATH = '/skills-panel/catalog'
 
 /** Absolute route path applying management switches. */
 export const ACTION_PATH = '/skills-panel/action'
+
+/** Absolute route path revealing a skill's source location on the Host desktop. */
+export const OPEN_PATH = '/skills-panel/open'
 
 /** Upper bound for one catalog/action read, in milliseconds. */
 const REQUEST_TIMEOUT_MS = 15_000
@@ -396,8 +401,55 @@ async function applyAction(ctx, manager, invalidateGlobal, payload, signal) {
 }
 
 /**
+ * Reveal one skill's source file in the Host's desktop file manager.
+ * The path is always resolved from the current catalog, never sent by the client.
+ * @param {any} ctx - Host plugin context.
+ * @param {ReturnType<typeof createGlobalManager>} manager - global-sharing manager.
+ * @param {(() => void) | undefined} invalidateGlobal - invalidates the global provider's registry contribution.
+ * @param {unknown} payload - parsed JSON body carrying the skill name.
+ * @param {AbortSignal} signal - timeout/cancellation signal.
+ * @returns {Promise<{ ok: true, opened: true }>} confirmation envelope.
+ */
+async function openSkillLocation(ctx, manager, invalidateGlobal, payload, signal) {
+  if (!isPlainObject(payload)) throw httpError(400, 'invalid-request', 'request body must be a JSON object')
+  const name = payload.name
+  if (typeof name !== 'string' || name.trim() === '') throw httpError(400, 'invalid-request', 'name is required')
+  const catalog = await catalogForRequest(ctx, signal, manager, invalidateGlobal)
+  const skill = catalog.skills.find(row => row.name === name)
+  if (skill === undefined) throw httpError(404, 'skill-not-found', `skill "${name}" is not in the current catalog`)
+  if (typeof skill.path !== 'string' || skill.path === '') {
+    throw httpError(422, 'location-unavailable', `skill "${name}" has no file location to open`)
+  }
+  let desktopFiles
+  try {
+    desktopFiles = ctx.get('desktopFiles')
+  } catch {
+    desktopFiles = undefined
+  }
+  if (desktopFiles === undefined || desktopFiles === null || typeof desktopFiles.open !== 'function') {
+    throw httpError(503, 'open-unavailable', 'this DSH environment cannot open local file locations')
+  }
+  if (typeof desktopFiles.canOpen === 'function') {
+    let canOpen = false
+    try {
+      canOpen = desktopFiles.canOpen() === true
+    } catch {
+      canOpen = false
+    }
+    if (!canOpen) throw httpError(503, 'open-unavailable', 'this DSH environment cannot open local file locations')
+  }
+  try {
+    await desktopFiles.open({ path: skill.path, action: 'reveal' }, signal)
+  } catch (error) {
+    if (Number.isInteger(error?.status)) throw error
+    throw httpError(500, 'open-failed', errorDetail(error))
+  }
+  return { ok: true, opened: true }
+}
+
+/**
  * Register the catalog and action routes plus the global skill provider.
- * Both routes require an authenticated local owner Peer.
+ * All routes require an authenticated local owner Peer.
  * @param {any} ctx - Host plugin context.
  */
 export function apply(ctx) {
@@ -508,4 +560,56 @@ export function apply(ctx) {
       }
     },
   }), 'skills-panel: action route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    auth: 'required',
+    path: OPEN_PATH,
+    handler: async (req, res, peer) => {
+      if (peer?.principal?.kind !== 'owner') {
+        sendJson(res, 403, { ok: false, error: 'forbidden', detail: 'owner access required' })
+        return
+      }
+      if (req.method !== 'POST') {
+        res.setHeader('allow', 'POST')
+        sendJson(res, 405, { ok: false, error: 'method-not-allowed', detail: 'POST only' })
+        return
+      }
+      const essence = String(req.headers['content-type'] ?? '').split(';', 1)[0]?.trim().toLowerCase()
+      if (essence !== 'application/json') {
+        sendJson(res, 415, { ok: false, error: 'unsupported-media-type', detail: 'content-type must be application/json' })
+        return
+      }
+      let payload
+      try {
+        payload = await readJsonBody(req, MAX_ACTION_BODY_BYTES)
+      } catch (error) {
+        sendJson(res, Number.isInteger(error?.status) ? error.status : 400, {
+          ok: false,
+          error: typeof error?.code === 'string' ? error.code : 'invalid-request',
+          detail: errorDetail(error),
+        })
+        return
+      }
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      if (typeof timer.unref === 'function') timer.unref()
+      try {
+        const result = await openSkillLocation(ctx, manager, invalidateGlobal ?? undefined, payload, controller.signal)
+        sendJson(res, 200, result)
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500
+        const code = typeof error?.code === 'string' && error.code !== '' ? error.code : 'open-failed'
+        const detail = controller.signal.aborted ? `timed out after ${REQUEST_TIMEOUT_MS}ms` : errorDetail(error)
+        try {
+          ctx.logger?.warn?.(`skills-panel: open location failed (${code}): ${detail}`)
+        } catch {
+          // Logging is best-effort.
+        }
+        sendJson(res, status, { ok: false, error: code, detail })
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+  }), 'skills-panel: open route')
 }
