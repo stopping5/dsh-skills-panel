@@ -1,0 +1,5 @@
+# Bundle patch for dsh-skills-panel.
+# Installed into the profile's node_modules, so the row names the bare package.
+- insert:
+    - id: skills-panel
+      name: dsh-skills-panel

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Skills panel">
+  <defs>
+    <linearGradient id="dsh-skills-icon-card" x1="5" y1="7" x2="27" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4c6fff"/>
+      <stop offset="1" stop-color="#6a5cff"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="7" width="22" height="24" rx="6" fill="url(#dsh-skills-icon-card)"/>
+  <path d="M16 11.5l2.15 5.85L24 19.5l-5.85 2.15L16 27.5l-2.15-5.85L8 19.5l5.85-2.15L16 11.5Z" fill="#fff"/>
+  <path d="M28 3.5l1.25 3.25L32.5 8l-3.25 1.25L28 12.5l-1.25-3.25L23.5 8l3.25-1.25L28 3.5Z" fill="#f7b84b"/>
+</svg>
